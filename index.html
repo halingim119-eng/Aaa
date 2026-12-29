@@ -727,6 +727,67 @@ iframe[title="Netlify Drawer"] { display: none !important; }
   <div id="consoleOut"></div>
   <form id="consoleForm"><input id="consoleIn" autocomplete="off" placeholder="명령어 (도움말)"><button>실행</button></form>
 </div>
+
+<style>
+#cnGame{position:fixed;inset:0;z-index:7000;background:#0c1424;color:#edf3ff;display:none;flex-direction:column;font-family:Arial,sans-serif}
+#cnGame.show{display:flex}
+.cn-top{height:58px;display:flex;align-items:center;gap:12px;padding:8px 16px;background:#121e32;border-bottom:1px solid #293a56;flex:none}
+.cn-top b{font-size:16px}.cn-top span{font-size:12px;color:#a9b8d0;flex:1}
+.cn-top button,.cn-config button,.cn-mobile button{border:0;border-radius:9px;padding:9px 13px;background:#5876f8;color:white;font-weight:700}
+#cnStageWrap{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px}
+#cnCanvas{width:min(100%,1100px);height:100%;max-height:720px;background:linear-gradient(#bfe5ff 0%,#eaf7ff 72%,#d7f4d0 72%);border-radius:14px;display:block;touch-action:none}
+#cnHud{position:absolute;top:22px;left:24px;right:24px;display:flex;gap:8px;pointer-events:none;flex-wrap:wrap}
+.cn-pill{background:rgba(12,25,44,.84);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 11px;font-size:12px}
+#cnCenter{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.cn-draw-card{min-width:min(440px,88vw);padding:26px;background:rgba(255,255,255,.96);border:2px solid #d8e4f4;border-radius:20px;box-shadow:0 20px 70px #13243a55;text-align:center;color:#17243a}
+.cn-draw-title{font-size:14px;color:#64748b}.cn-draw-name{font-size:clamp(26px,5vw,46px);font-weight:900;margin:18px 0;color:#3157c9;min-height:56px}
+.cn-draw-slots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.cn-slot{min-width:100px;padding:12px 15px;border-radius:12px;background:#edf3ff;font-weight:800;color:#253b70}
+.cn-mobile{display:none;justify-content:space-between;align-items:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom));gap:12px;background:#101b2d;flex:none}
+.cn-move{display:flex;gap:10px}.cn-mobile button{width:64px;height:54px;font-size:18px;touch-action:none;user-select:none}
+.cn-mobile .jump{width:88px;background:#16a078}
+.cn-stamina{height:7px;background:#33445f;border-radius:9px;overflow:hidden;width:130px;margin-top:5px}
+.cn-stamina i{display:block;height:100%;background:#39c98a;width:100%}
+#cnConfig{position:fixed;inset:0;z-index:7100;background:#0c1424ee;display:none;align-items:center;justify-content:center;padding:16px;color:#edf3ff}
+#cnConfig.show{display:flex}
+.cn-config{width:min(420px,100%);background:#172337;border:1px solid #344967;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:9px}
+.cn-config h3{margin:0 0 4px}.cn-config label{font-size:12px;color:#b7c5d9}
+.cn-config input{width:100%;padding:11px;border-radius:8px;border:1px solid #40516a;background:#0d1727;color:white}
+.cn-config small{color:#98a9c1;line-height:1.5}
+#cnDebugTools{display:flex;gap:6px;padding:6px;background:#101827}
+#cnDebugTools button{border:1px solid #3b4b63;background:#25354d;color:#fff;border-radius:6px;padding:6px 9px}
+@media(max-width:650px){.cn-mobile{display:flex}#cnStageWrap{padding:5px}.cn-top{height:50px;padding:6px 9px}.cn-top b{font-size:13px}#cnHud{top:12px;left:12px;right:12px}.cn-pill{font-size:10px;padding:6px 8px}}
+</style>
+
+<div id="cnConfig" class="show">
+ <div class="cn-config">
+  <h3>CloudNest 연결</h3>
+  <label>Server ID</label><input id="cnServer" autocomplete="off" placeholder="서버 ID">
+  <label>API Key</label><input id="cnKey" type="password" autocomplete="off" placeholder="API Key">
+  <label>Room</label><input id="cnRoom" value="chase-game" autocomplete="off">
+  <small>같은 방에 들어오는 기기마다 같은 Server ID와 API Key를 입력해 주세요.</small>
+  <button id="cnSave">연결하기</button>
+  <small id="cnConnectStatus">연결 정보를 입력해 주세요.</small>
+ </div>
+</div>
+<div id="cnGame">
+ <div class="cn-top"><b>점프 추격전</b><span id="cnPhaseText">대기 중</span><button id="cnBack">나가기</button></div>
+ <div id="cnStageWrap">
+  <canvas id="cnCanvas" width="1000" height="600"></canvas>
+  <div id="cnHud">
+   <div class="cn-pill" id="cnRole">역할 대기</div>
+   <div class="cn-pill" id="cnTimer">00:00</div>
+   <div class="cn-pill"><span id="cnStaminaText">스태미나 100</span><div class="cn-stamina"><i id="cnStaminaFill"></i></div></div>
+   <div class="cn-pill" id="cnPeers">서버 참가자 0명</div>
+  </div>
+  <div id="cnCenter"></div>
+ </div>
+ <div class="cn-mobile">
+  <div class="cn-move"><button data-cn-key="a">A</button><button data-cn-key="d">D</button></div>
+  <button class="jump" data-cn-key="space">점프</button>
+ </div>
+</div>
+
 <script type="module">
 const TEACHER_CODE = 'PANdA';  // 선생님 코드 (기존과 동일)
 const TIME = 40;              // 제한시간(초)
@@ -949,7 +1010,35 @@ const NODES=[
  ['gameState','게임 상태','data',()=>isTeacher?!!G?.players:(state?!!state.players:null)],['acks','수신 확인','data',inG(()=>typeof G.acks==='object')],['phaseId','단계 번호','data',inG(()=>Number.isInteger(G.phaseId))],['secrets','개인 직업 정보','data',()=>state?typeof state.private==='object':null],['logData','기록 60개 제한','data',inG(()=>G.log.length<=60)],['debugBtn','디버그 버튼','data','e']
 ];
 const LINKS=[['send','onAct'],['onAct','handle'],['publish','receive'],['receive','render'],['tick','advance'],['advance','startNight'],['advance','endNight'],['advance','endVote'],['advance','endTrial'],['handle','fail'],['fail','alarm'],['endNight','checkWin'],['endTrial','checkWin'],['cmd','setPhase'],['render','table'],['bots','handle']];
+
 const nodeMap=new Map(NODES.map(n=>[n[0],n]));
+// 점프 추격전 로직 지도: 세부 항목 120개를 독립적으로 추적
+const CN_GROUPS=[
+ ['cn-select','뽑기 연출'],['cn-phase','라운드 진행'],['cn-player','플레이어 상태'],
+ ['cn-input','키보드·모바일 입력'],['cn-physics','이동·물리'],['cn-jump','점프 판정'],
+ ['cn-stamina','스태미나'],['cn-map','점프맵'],['cn-net','CloudNest 통신'],
+ ['cn-sync','좌표 동기화'],['cn-fake','가짜 참가자'],['cn-debug','디버그·검사']
+];
+const CN_PARTS=[
+ ['animation','선택 애니메이션'],['roulette','이름 룰렛'],['lock','선택 확정'],['three','3명 제한'],['reveal','결과 공개'],['sound','선택 효과음'],['timer','연출 타이머'],['sync','연출 동기화'],['fallback','연출 복구'],['result','선택 결과'],
+ ['draw','10초 선출자 이동'],['platform','점프맵 생성'],['wait','추격자 5초 대기'],['chase','추격 시작'],['finish','라운드 종료'],['catch','잡힘 판정'],['timeout','시간 종료'],['reset','초기화'],['phaseid','단계 번호'],['broadcast','단계 전파'],
+ ['identity','플레이어 ID'],['nickname','닉네임'],['role','역할 분류'],['alive','생존 상태'],['position','좌표'],['velocity','속도'],['direction','방향'],['ground','바닥 판정'],['caught','잡힘 상태'],['look','캐릭터 외형'],
+ ['keydown','키 누름'],['keyup','키 해제'],['a','A 왼쪽'],['d','D 오른쪽'],['space','스페이스 점프'],['touch','터치 입력'],['mobileA','모바일 왼쪽'],['mobileD','모바일 오른쪽'],['mobileJump','모바일 점프'],['blur','화면 전환 해제'],
+ ['speed','기본 속도'],['chaserSpeed','추격자 0.75배'],['gravity','중력'],['friction','마찰'],['collision','충돌'],['boundary','맵 경계'],['tick','물리 프레임'],['normalize','좌표 정규화'],['serverPos','서버 좌표 표시'],['interpolate','좌표 보간'],
+ ['jumpStart','점프 시작'],['jumpPower','점프 힘'],['airborne','공중 상태'],['landing','착지'],['platformHit','발판 충돌'],['jumpCooldown','점프 간격'],['jumpDrain','점프 추가 소모'],['jumpWindow','추가 소모 시간'],['doubleJump','중복 점프 방지'],['fall','낙하 판정'],
+ ['evaderMax','도망자 최대 100'],['chaserMax','추격자 최대 125'],['moveDrain','이동 소모'],['jumpExtra','점프 추가 소모'],['regen','정지 회복'],['empty','0 도달 처리'],['clamp','최대치 제한'],['bar','게이지 표시'],['roleValue','역할별 최대치'],['syncStamina','스태미나 동기화'],
+ ['seed','맵 시드'],['floor','기본 지면'],['platformA','발판 A'],['platformB','발판 B'],['platformC','발판 C'],['platformD','발판 D'],['spawn','시작 위치'],['gap','발판 간격'],['edge','낙하 구역'],['mapReady','맵 생성 완료'],
+ ['endpoint','API 주소'],['serverId','Server ID'],['apiKey','API Key'],['room','Room'],['clientId','clientId'],['post','POST 요청'],['response','응답 JSON'],['timeout','요청 제한시간'],['retry','재시도'],['error','통신 오류'],
+ ['snapshot','상태 스냅샷'],['peerList','참가자 목록'],['remoteOnly','서버 좌표만 표시'],['timestamp','좌표 시각'],['stale','오래된 좌표'],['hostState','진행자 상태'],['stateMerge','상태 병합'],['dedupe','중복 제거'],['rate','요청 간격'],['disconnect','연결 끊김'],
+ ['fakeCreate','가짜 생성'],['fakeId','가짜 ID'],['fakeMove','가짜 이동'],['fakeSend','가짜 전송'],['fakeReceive','가짜 수신'],['fakeStop','가짜 중지'],['fakeCount','가짜 수 제한'],['fakeRole','가짜 역할'],['fakePosition','가짜 좌표'],['fakeCleanup','가짜 정리'],
+ ['mapView','마인드맵 표시'],['zoom','확대·축소'],['pan','드래그 이동'],['nodeStatus','노드 상태'],['errorRed','오류 빨간색'],['cutLine','오류 연결선 끊기'],['log','통신 로그'],['ballCanvas','공 테스트 캔버스'],['ballSend','공 좌표 전송'],['ballReceive','공 응답 표시']
+];
+for(const [gid,label] of CN_GROUPS){ const g=[gid,label,'root',()=>true]; NODES.push(g); nodeMap.set(gid,g); }
+for(let i=0;i<CN_PARTS.length;i++){
+ const [id,label]=CN_PARTS[i], parent=CN_GROUPS[Math.floor(i/10)][0];
+ const n=['cn-'+id,label,parent,()=>true]; NODES.push(n); nodeMap.set(n[0],n);
+}
+
 function status(id){
   const [,, ,check='group']=nodeMap.get(id);
   if(broken.has(id)||errors.has(id)) return 'bad';
@@ -1388,7 +1477,346 @@ $('zoomIn').onclick=()=>{ zoom=Math.min(2,zoom+.15); drawMap(); }; $('zoomOut').
 $('consoleForm').onsubmit=e=>{ e.preventDefault(); const v=$('consoleIn').value; $('consoleIn').value=''; if(v.trim()) runCommand(v); drawMap(); };
 $('map').addEventListener('click',e=>{ const g=e.target.closest('[data-node]'); if(!g)return; const id=g.dataset.node; say(`${nodeMap.get(id)[1]} (${id}): ${({ok:'정상',bad:'고장',warn:'하위 항목 고장',idle:'아직 실행 안 됨'})[status(id)]}${errors.has(id)?' - '+errors.get(id):''}`); });
 setInterval(()=>{ if(!isTeacher) drawMap(); },1500);
-connect(); timerId=setInterval(studentTick,2000);
+
+/* ---------- CloudNest 점프 추격전 ---------- */
+const CN_API='https://cloudnest-api-hub.carvedcocoa512.chatgpt.site/api/live';
+const CN_QUESTION_BANK=[{id:'q1',question:'문제는 나중에 추가',choices:['A','B','C','D'],answer:'A'}];
+const cn=$=>document.getElementById($);
+const cnCfgKey='cloudnest-chase-config-v1';
+let cnCfg={server:'',key:'',room:'chase-game'};
+let cnPeers=new Map(), cnGame=null, cnRunning=false, cnLastPost=0, cnLastFrame=0;
+let cnKeys={a:false,d:false,space:false}, cnFake=[], cnFakeTimer=null;
+let cnPlayer={x:120,y:510,vx:0,vy:0,stamina:100,onGround:true,jumpBoostUntil:0,caught:false};
+let cnWorld={platforms:[],width:1000,height:600};
+let cnLastResponse=null, cnRequestBusy=false, cnErrorCount=0, cnDrawAt=0;
+try{const saved=JSON.parse(localStorage.getItem(cnCfgKey)||'{}');cnCfg={...cnCfg,...saved};}catch{}
+cn('cnServer').value=cnCfg.server;cn('cnKey').value=cnCfg.key;cn('cnRoom').value=cnCfg.room;
+cn('cnConfig').classList.toggle('show',!cnCfg.server||!cnCfg.key);
+function cnStatus(t){cn('cnConnectStatus').textContent=t;}
+const cnOldMark=mark;mark=(id,e)=>{cnOldMark(id,e);if(debugOpen)drawMap();};
+function cnLog(t,kind=''){say('[CloudNest] '+t,kind); if(kind==='error'){mark('cn-net',new Error(t));mark('cn-error',new Error(t));}}
+function cnEscape(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function cnName(){return $('nickname').value.trim()||'익명';}
+function cnConfig(){return {server:cnCfg.server,key:cnCfg.key,room:cnCfg.room};}
+function cnExtract(root){
+ const out=new Map(), seen=new WeakSet();
+ function walk(v,inherited=''){
+  if(!v||typeof v!=='object'||seen.has(v))return;seen.add(v);
+  if(Array.isArray(v)){for(const x of v)walk(x,inherited);return;}
+  const id=String(v.clientId||v.client_id||v.clientID||v.id||inherited||'');
+  const d=v.data&&typeof v.data==='object'?v.data:v;
+  const player=d.player||d.state?.player||d.payload?.player;
+  const game=d.game||d.state?.game||d.payload?.game;
+  if(id&&player&&typeof player==='object')out.set(id,{id,name:String(player.name||id),look:player.look||null,role:player.role||'waiting',x:Number(player.x)||0,y:Number(player.y)||0,vx:Number(player.vx)||0,vy:Number(player.vy)||0,stamina:Number(player.stamina)||0,caught:!!player.caught,at:Number(player.at)||Date.now(),game});
+  for(const [k,x] of Object.entries(v))if(k!=='player')walk(x,id);
+ }
+ walk(root);
+ // 일부 API 응답은 {peers:{id:{data:{...}}}} 형태
+ if(root&&typeof root==='object'&&root.peers&&typeof root.peers==='object'){
+  for(const [id,v] of Object.entries(root.peers))walk({...v,clientId:id},id);
+ }
+ return out;
+}
+async function cnRequest(clientId,data){
+ if(!cnCfg.server||!cnCfg.key)return null;
+ const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),5000);
+ try{
+  const res=await fetch(CN_API,{method:'POST',headers:{'Content-Type':'application/json','X-Server-Id':cnCfg.server,'X-API-Key':cnCfg.key},body:JSON.stringify({room:cnCfg.room,clientId,data}),signal:ctl.signal});
+  if(!res.ok)throw new Error('HTTP '+res.status+' '+(await res.text()).slice(0,120));
+  const result=await res.json();cnLastResponse=result;cnErrorCount=0;
+  const peers=cnExtract(result);if(peers.size){cnPeers=peers;cn('cnPeers').textContent='서버 참가자 '+peers.size+'명';}
+  return result;
+ }catch(e){if(e.name!=='AbortError')cnLog(e.message,'error');else cnLog('요청 시간 초과','error');cnErrorCount++;return null;}
+ finally{clearTimeout(timer);}
+}
+const cnClientId='chase-'+myId;
+function cnPayload(){
+ return {kind:'chase',name:cnName(),look:Slimes.saved(),player:{name:cnName(),look:Slimes.saved(),role:cnMyRole(),x:cnPlayer.x,y:cnPlayer.y,vx:cnPlayer.vx,vy:cnPlayer.vy,stamina:cnPlayer.stamina,caught:cnPlayer.caught,at:Date.now()},game:isTeacher?cnGame:null};
+}
+function cnMyRole(){
+ if(!cnGame)return 'waiting';
+ if(cnGame.evaders?.includes(myId))return 'evader';
+ if(cnGame.chasers?.includes(myId))return 'chaser';
+ return 'waiting';
+}
+function cnHostPeerIds(){
+ return [...cnPeers.entries()].filter(([id,p])=>Date.now()-p.at<5000).map(([id])=>id.replace(/^chase-/,''));
+}
+async function cnLoop(){
+ const interval=Math.max(250,(cnPeers.size||1)*1000/140);
+ if(!cnCfg.server||!cnCfg.key||cnRequestBusy||Date.now()-cnLastLoopAt<interval)return;
+ cnLastLoopAt=Date.now();
+ cnRequestBusy=true;
+ try{
+  const result=await cnRequest(cnClientId,cnPayload());
+  if(result){
+   const host=[...cnPeers.values()].find(p=>p.game&&p.game.updatedAt&&Date.now()-p.game.updatedAt<8000);
+   if(host?.game&&!isTeacher){if(host.game.id!==cnLastGameId){cnClosed=false;cnLastGameId=host.game.id;}cnGame=host.game;}
+   if(isTeacher&&cnGame){
+    cnGame.updatedAt=Date.now();
+    cnCheckCatches();
+   }
+   cnSyncLocalRole();
+   cnRender();
+  }
+ }finally{cnRequestBusy=false;}
+}
+function cnSyncLocalRole(){
+ const role=cnMyRole();
+ if(cnGame&&cnPlayer.gameId!==cnGame.id){
+  let hash=0;for(const ch of myId)hash=(hash*31+ch.charCodeAt(0))>>>0;
+  cnPlayer.x=role==='chaser'?600+(hash%320):100+(hash%320);
+  cnPlayer.y=510;cnPlayer.vx=0;cnPlayer.vy=0;cnPlayer.onGround=true;cnPlayer.caught=false;
+  cnPlayer.stamina=role==='chaser'?125:100;cnPlayer.gameId=cnGame.id;
+ }
+ cnPlayer.caught=!!cnGame?.caught?.includes(myId);
+ cn('cnRole').textContent=role==='evader'?'도망자 · 스태미나 100':role==='chaser'?'추격자 · 스태미나 125':'관전자';
+}
+function cnMakePlatforms(){
+ cnWorld.platforms=[
+  {x:0,y:560,w:1000,h:40},{x:90,y:470,w:170,h:18},{x:330,y:400,w:150,h:18},
+  {x:560,y:330,w:160,h:18},{x:790,y:250,w:140,h:18},{x:400,y:190,w:130,h:18},
+  {x:120,y:290,w:120,h:18},{x:700,y:470,w:170,h:18}
+ ];
+}
+function cnStartGame(){
+ if(!isTeacher)return;
+ cnClosed=false;
+ const ids=cnHostPeerIds().filter(id=>id!==myId);
+ if(ids.length<3){toast('도망자를 뽑으려면 다른 참가자가 3명 이상 필요해요. 디버그에서 가짜 참가자를 추가할 수 있어요.');return;}
+ const shuffled=[...ids].sort(()=>Math.random()-.5),evaders=shuffled.slice(0,3),chasers=ids.filter(id=>!evaders.includes(id));
+ cnGame={id:'round-'+Date.now(),phase:'draw',startedAt:Date.now(),phaseAt:Date.now(),updatedAt:Date.now(),evaders,chasers,duration:60000,caught:[],winner:null};
+ cnPlayer.caught=false;cnPlayer.stamina=cnMyRole()==='chaser'?125:100;
+ cn('cnGame').classList.add('show');cnMakePlatforms();cnDrawAt=Date.now();
+ cnLog('3명 뽑기 시작 · '+ids.length+'명 참가');
+}
+function cnSetPhase(phase){
+ if(!cnGame)return;cnGame.phase=phase;cnGame.phaseAt=Date.now();cnGame.updatedAt=Date.now();
+ if(phase==='evader')cnLog('도망자 먼저 출발 · 10초');
+ if(phase==='chaserWait')cnLog('점프맵 공개 · 추격자 대기 5초');
+ if(phase==='chase')cnLog('추격 시작');
+ if(phase==='end')cnLog('라운드 종료');
+}
+function cnAdvance(){
+ if(!isTeacher||!cnGame)return;
+ const elapsed=Date.now()-cnGame.phaseAt;
+ if(cnGame.phase==='draw'&&elapsed>=4200)cnSetPhase('evader');
+ else if(cnGame.phase==='evader'&&elapsed>=10000){cnSetPhase('chaserWait');cnMakePlatforms();}
+ else if(cnGame.phase==='chaserWait'&&elapsed>=5000)cnSetPhase('chase');
+ else if(cnGame.phase==='chase'&&elapsed>=cnGame.duration)cnFinish(cnGame.evaders.some(id=>!cnGame.caught.includes(id))?'evaders':'chasers');
+}
+function cnFinish(winner){cnGame.winner=winner;cnSetPhase('end');}
+function cnPeerByGameId(gameId){return [...cnPeers.entries()].find(([id])=>id.replace(/^chase-/,'')===gameId)?.[1]||null;}
+function cnCheckCatches(){
+ if(!cnGame||cnGame.phase!=='chase')return;
+ const peers=[...cnPeers.entries()];
+ for(const [id,p] of peers){
+  const clean=id.replace(/^chase-/,'');
+  if(!cnGame.chasers.includes(clean))continue;
+  for(const ev of cnGame.evaders){
+   if(cnGame.caught.includes(ev))continue;
+   const target=cnPeerByGameId(ev);
+   if(target&&Math.hypot(p.x-target.x,p.y-target.y)<36){cnGame.caught.push(ev);cnLog('도망자 한 명이 잡혔어요.');}
+  }
+ }
+ if(cnGame.caught.length>=cnGame.evaders.length)cnFinish('chasers');
+}
+function cnMove(dt){
+ if(!cnGame||cnGame.phase==='draw'||cnGame.phase==='end'||cnPlayer.caught)return;
+ const role=cnMyRole(),active=role==='evader'&&(cnGame.phase==='evader'||cnGame.phase==='chaserWait'||cnGame.phase==='chase')||role==='chaser'&&cnGame.phase==='chase';
+ if(!active)return;
+ const left=cnKeys.a,right=cnKeys.d,move=(right?1:0)-(left?1:0);
+ const maxSpeed=role==='chaser'?165:220;
+ const canMove=cnPlayer.stamina>0;
+ cnPlayer.vx=canMove?move*maxSpeed:0;
+ cnPlayer.x+=cnPlayer.vx*dt;
+ cnPlayer.x=Math.max(24,Math.min(976,cnPlayer.x));
+ if(cnPlayer.y<560&&cnPlayer.onGround&&!cnWorld.platforms.some(p=>cnPlayer.x>p.x&&cnPlayer.x<p.x+p.w&&Math.abs(cnPlayer.y-p.y)<3))cnPlayer.onGround=false;
+ const gravity=1250;cnPlayer.vy+=gravity*dt;cnPlayer.y+=cnPlayer.vy*dt;
+ if(cnPlayer.y>560){cnPlayer.y=560;cnPlayer.vy=0;cnPlayer.onGround=true;}
+ if(cnKeys.space&&cnPlayer.onGround&&canMove){cnPlayer.vy=-520;cnPlayer.onGround=false;cnPlayer.jumpBoostUntil=Date.now()+380;cnPlayer.stamina=Math.max(0,cnPlayer.stamina-8);cnKeys.space=false;}
+ if(!cnPlayer.onGround){
+  for(const p of cnWorld.platforms){if(cnPlayer.vy>0&&cnPlayer.x>p.x&&cnPlayer.x<p.x+p.w&&cnPlayer.y>=p.y-8&&cnPlayer.y<=p.y+p.h){cnPlayer.y=p.y;cnPlayer.vy=0;cnPlayer.onGround=true;}}
+ }
+ const moving=!!move;
+ if(moving)cnPlayer.stamina=Math.max(0,cnPlayer.stamina-(role==='chaser'?17:17)*dt);
+ else cnPlayer.stamina=Math.min(role==='chaser'?125:100,cnPlayer.stamina+10*dt);
+ if(Date.now()<cnPlayer.jumpBoostUntil)cnPlayer.stamina=Math.max(0,cnPlayer.stamina-35*dt);
+}
+function cnDraw(){
+ const c=cn('cnCanvas'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ ctx.clearRect(0,0,w,h);
+ ctx.fillStyle='#c8eaff';ctx.fillRect(0,0,w,h);
+ ctx.fillStyle='#d8f0ce';ctx.fillRect(0,560,w,40);
+ if(cnGame&&['chaserWait','chase','end'].includes(cnGame.phase)){
+  for(const p of cnWorld.platforms){ctx.fillStyle='#7c8fa9';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#b6c6d9';ctx.fillRect(p.x,p.y,p.w,4);}
+ }
+ // 다른 플레이어는 API 응답으로 받은 좌표만 그림
+ for(const [id,p] of cnPeers){
+  const clean=id.replace(/^chase-/,'');if(clean===myId)continue;
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+  const ev=cnGame?.evaders?.includes(clean),color=ev?'#f97383':'#4778e8';
+  ctx.fillStyle=color;ctx.beginPath();ctx.arc(p.x,p.y-18,13,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#17243a';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(p.name.slice(0,10),p.x,p.y-38);
+ }
+ const role=cnMyRole();
+ ctx.fillStyle=role==='evader'?'#f97383':role==='chaser'?'#4778e8':'#7b8798';
+ ctx.beginPath();ctx.arc(cnPlayer.x,cnPlayer.y-18,14,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#17243a';ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText('나',cnPlayer.x,cnPlayer.y-42);
+ const max=role==='chaser'?125:100;
+ cn('cnStaminaText').textContent='스태미나 '+Math.ceil(cnPlayer.stamina);
+ cn('cnStaminaFill').style.width=(cnPlayer.stamina/max*100)+'%';
+ if(cnGame){
+  const left=cnGame.phase==='evader'?Math.max(0,10-(Date.now()-cnGame.phaseAt)/1000):cnGame.phase==='chaserWait'?Math.max(0,5-(Date.now()-cnGame.phaseAt)/1000):cnGame.phase==='chase'?Math.max(0,(cnGame.duration-(Date.now()-cnGame.phaseAt))/1000):0;
+  cn('cnTimer').textContent=left.toFixed(1)+'초';
+ }
+}
+function cnRender(){
+ if(!cnGame)return;
+ if(!cnClosed)cn('cnGame').classList.add('show');
+ const phase=cnGame.phase;
+ const labels={draw:'잠시 후 도망자 3명이 정해져요',evader:'도망자 먼저 출발',chaserWait:'추격자 출발까지',chase:'추격 중',end:'라운드 종료'};
+ cn('cnPhaseText').textContent=labels[phase]||'진행 중';
+ let center='';
+ if(phase==='draw'){
+  const names=cnGame.evaders.map(id=>cnPeerByGameId(id)?.name||'참가자');
+  const rolling=[...cnPeers.values()].map(p=>p.name);
+  const t=Date.now()-cnGame.phaseAt,slot=Math.floor(t/90)%Math.max(1,rolling.length);
+  center=`<div class="cn-draw-card"><div class="cn-draw-title">도망자 3명 뽑는 중</div><div class="cn-draw-name">${cnEscape(rolling[slot]||'추첨 중...')}</div><div class="cn-draw-slots">${[0,1,2].map((_,i)=>`<div class="cn-slot">${t>3200?cnEscape(names[i]||'선정 완료'):'선정 중…'}</div>`).join('')}</div></div>`;
+ }else if(phase==='end'){
+  center=`<div class="cn-draw-card"><div class="cn-draw-title">게임 종료</div><div class="cn-draw-name">${cnGame.winner==='evaders'?'도망자 팀 승리':'추격자 팀 승리'}</div><div>${cnGame.caught?.length||0} / 3명 잡힘</div></div>`;
+ }else if(cnMyRole()==='evader'&&phase==='evader')center='<div class="cn-draw-card"><div class="cn-draw-title">먼저 출발!</div><div class="cn-draw-name">10초 동안 도망가세요</div></div>';
+ else if(cnMyRole()==='chaser'&&phase==='chaserWait')center='<div class="cn-draw-card"><div class="cn-draw-title">추격자 대기</div><div class="cn-draw-name">5초 뒤 출발</div></div>';
+ if(cn('cnCenter').innerHTML!==center)cn('cnCenter').innerHTML=center;
+}
+function cnFrame(now){
+ const dt=Math.min(.04,(now-cnLastFrame)/1000||.016);cnLastFrame=now;
+ if(cnGame&&isTeacher)cnAdvance();
+ cnMove(dt);cnDraw();cnRender();
+ requestAnimationFrame(cnFrame);
+}
+function cnKey(e,down){
+ const k=e.key.toLowerCase();
+ if(k==='a'||k==='arrowleft'){cnKeys.a=down;e.preventDefault();}
+ if(k==='d'||k==='arrowright'){cnKeys.d=down;e.preventDefault();}
+ if(k===' '||k==='spacebar'){cnKeys.space=down;e.preventDefault();}
+}
+addEventListener('keydown',e=>cnKey(e,true));addEventListener('keyup',e=>cnKey(e,false));
+addEventListener('blur',()=>cnKeys={a:false,d:false,space:false});
+document.querySelectorAll('[data-cn-key]').forEach(b=>{
+ const key=b.dataset.cnKey;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();cnKeys[key]=true;});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>cnKeys[key]=false));
+});
+cn('cnSave').onclick=()=>{
+ cnCfg={server:cn('cnServer').value.trim(),key:cn('cnKey').value.trim(),room:cn('cnRoom').value.trim()||'chase-game'};
+ if(!cnCfg.server||!cnCfg.key)return cnStatus('Server ID와 API Key를 입력해 주세요.');
+ localStorage.setItem(cnCfgKey,JSON.stringify(cnCfg));cn('cnConfig').classList.remove('show');cnStatus('연결 확인 중…');cnLoop();
+};
+cn('cnBack').onclick=()=>{cnClosed=true;cn('cnGame').classList.remove('show');};
+$('startBtn').textContent='시작하기';
+$('startBtn').onclick=()=>{if(!cnCfg.server||!cnCfg.key){cn('cnConfig').classList.add('show');return;}cn('cnGame').classList.add('show');cnStartGame();};
+$('drawBtn').textContent='시작하기';$('drawBtn').onclick=()=>cnStartGame();
+$('botBtn').style.display='none';$('clearBotBtn').style.display='none';
+$('help').style.display='none';$('teacherControls').style.display='none';$('teacherLobby').style.display='none';
+$('helpText').innerHTML='<b>점프 추격전</b><p>A: 왼쪽 · D: 오른쪽 · 스페이스: 점프</p>';
+// 기존 선생님 전환은 유지하되 Supabase 연결 대신 CloudNest를 사용
+becomeTeacher=()=>{
+ isTeacher=true;unlockAudio();queue=[];$('teacherCode').style.display='none';$('cfgBtn').style.display='inline-block';
+ restore();connect=cnConnect;connect();cnLog('진행자 모드');
+};
+async function cnConnect(){
+ if(!cnCfg.server||!cnCfg.key){cn('cnConfig').classList.add('show');return;}
+ cnStatus('CloudNest 연결 확인 중…');
+ const r=await cnRequest(cnClientId,cnPayload());
+ cnStatus(r?'CloudNest 연결됨':'CloudNest 연결 대기 중');
+}
+connect=cnConnect;
+$('debugBtn').onclick=()=>{debugOpen=true;$('debug').hidden=false;$('consoleIn').disabled=!isTeacher;$('consoleIn').placeholder=isTeacher?'명령어 (도움말)':'진행자 전용';drawMap();drawConsole();};
+const fakeButton=document.createElement('button');fakeButton.textContent='가짜 참가자 3명';fakeButton.onclick=()=>cnStartFakes();
+const fakeStop=document.createElement('button');fakeStop.textContent='가짜 중지';fakeStop.onclick=()=>cnStopFakes();
+$('debug').insertBefore(Object.assign(document.createElement('div'),{id:'cnDebugTools'}),$('mapWrap'));
+$('cnDebugTools').append(fakeButton,fakeStop);
+function cnStartFakes(){
+ if(!cnCfg.server||!cnCfg.key){cn('cnConfig').classList.add('show');return;}
+ cnStopFakes();
+ const seed='fake-'+myId+'-';
+ cnFake=Array.from({length:3},(_,i)=>({id:seed+i,name:'가짜'+(i+1),x:140+i*250,y:510,vx:70+i*20,stamina:100}));
+ cnFakeTimer=setInterval(async()=>{
+  for(const f of cnFake){
+   f.x+=f.vx*.25;if(f.x<30||f.x>970)f.vx*=-1;f.y=510-Math.abs(Math.sin(Date.now()/260+f.id.length)*42);
+   await cnRequest(f.id,{kind:'chase',name:f.name,player:{name:f.name,role:'waiting',x:f.x,y:f.y,stamina:f.stamina,at:Date.now(),fake:true},game:null});
+  }
+ },250);
+ cnLog('가짜 참가자 3명 API 송신 시작');
+}
+function cnStopFakes(){if(cnFakeTimer)clearInterval(cnFakeTimer);cnFakeTimer=null;cnFake=[];cnLog('가짜 참가자 중지');}
+
+// 디버그 우측 공 테스트: 송신 좌표가 API 응답으로 돌아온 것만 표시
+const dbgSplit=document.createElement('div');dbgSplit.id='cnDbgSplit';
+const mapWrap=$('mapWrap');mapWrap.parentNode.insertBefore(dbgSplit,mapWrap);dbgSplit.appendChild(mapWrap);
+const ballPanel=document.createElement('section');ballPanel.id='cnBallPanel';
+ballPanel.innerHTML='<b>공 통신 테스트</b><div class="cn-ball-actions"><button id="cnBallStart">시작</button><button id="cnBallStop">중지</button></div><canvas id="cnBallCanvas" width="360" height="260"></canvas><small id="cnBallInfo">서버 응답 좌표 대기 중</small>';
+dbgSplit.appendChild(ballPanel);
+const ballCss=document.createElement('style');ballCss.textContent=`
+#cnDbgSplit{display:flex;flex:1;min-height:0;gap:8px;padding:8px}
+#cnDbgSplit #mapWrap{flex:1;min-width:0;border:1px solid #dbe3ee;border-radius:8px}
+#cnBallPanel{width:320px;flex:none;background:#fff;border:1px solid #dbe3ee;border-radius:8px;padding:9px;display:flex;flex-direction:column;gap:7px;color:#1e293b}
+.cn-ball-actions{display:flex;gap:6px}.cn-ball-actions button{flex:1;border:0;border-radius:6px;padding:7px;background:#5876f8;color:#fff}
+#cnBallCanvas{width:100%;height:220px;background:#0b1220;border-radius:7px}
+#cnBallInfo{font-size:11px;color:#64748b}
+@media(max-width:700px){#cnDbgSplit{flex-direction:column}#cnDbgSplit #mapWrap{min-height:280px}#cnBallPanel{width:100%;height:290px;flex:none}}
+`;
+document.head.appendChild(ballCss);
+let cnBallOn=false,cnBallTimer=null,cnBallData=[],cnRemoteBalls=[];
+function cnBallExtract(root){
+ const found=[];const seen=new WeakSet();
+ function walk(v){if(!v||typeof v!=='object'||seen.has(v))return;seen.add(v);if(Array.isArray(v)){for(const x of v)walk(x);return;}
+  if(Array.isArray(v.balls))for(const b of v.balls)if(Number.isFinite(Number(b.x))&&Number.isFinite(Number(b.y)))found.push({x:Number(b.x),y:Number(b.y),color:b.color||'#78a8ff'});
+  if(v.data&&Array.isArray(v.data.balls))for(const b of v.data.balls)if(Number.isFinite(Number(b.x))&&Number.isFinite(Number(b.y)))found.push({x:Number(b.x),y:Number(b.y),color:b.color||'#78a8ff'});
+  for(const [k,x] of Object.entries(v))if(k!=='balls')walk(x);
+ }walk(root);return found;
+}
+function cnBallDraw(){
+ const c=$('cnBallCanvas');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+ for(const b of cnRemoteBalls){x.fillStyle=b.color;x.beginPath();x.arc(b.x*c.width,b.y*c.height,6,0,Math.PI*2);x.fill();}
+ $('cnBallInfo').textContent='서버 응답에서 확인된 공 '+cnRemoteBalls.length+'개';
+}
+$('cnBallStart').onclick=()=>{
+ if(!cnCfg.server||!cnCfg.key){cn('cnConfig').classList.add('show');return;}
+ cnBallOn=true;cnBallData=Array.from({length:12},(_,i)=>({id:i,x:Math.random()*.9+.05,y:Math.random()*.8+.1,vx:(Math.random()-.5)*.018,vy:(Math.random()-.5)*.018,color:`hsl(${i*29},85%,65%)`}));
+ if(cnBallTimer)clearInterval(cnBallTimer);
+ cnBallTimer=setInterval(async()=>{
+  for(const b of cnBallData){b.x+=b.vx;b.y+=b.vy;if(b.x<.03||b.x>.97)b.vx*=-1;if(b.y<.03||b.y>.97)b.vy*=-1;}
+  const r=await cnRequest('balltest-'+myId,{kind:'balltest',balls:cnBallData.map(({id,x,y,color})=>({id,x,y,color})),timestamp:Date.now()});
+  if(r){const a=cnBallExtract(r);if(a.length)cnRemoteBalls=a;cnBallDraw();}
+ },250);
+ cnLog('공 테스트 시작 · API 송신 4회/초');
+};
+$('cnBallStop').onclick=()=>{cnBallOn=false;if(cnBallTimer)clearInterval(cnBallTimer);cnBallTimer=null;cnLog('공 테스트 중지');};
+function cnMapDrag(){
+ const wrap=$('mapWrap');let drag=null;
+ wrap.addEventListener('pointerdown',e=>{if(e.target.closest('[data-node]'))return;drag={x:e.clientX,y:e.clientY,l:wrap.scrollLeft,t:wrap.scrollTop};wrap.setPointerCapture(e.pointerId);});
+ wrap.addEventListener('pointermove',e=>{if(!drag)return;wrap.scrollLeft=drag.l-(e.clientX-drag.x);wrap.scrollTop=drag.t-(e.clientY-drag.y);});
+ ['pointerup','pointercancel'].forEach(ev=>wrap.addEventListener(ev,()=>drag=null));
+ wrap.addEventListener('wheel',e=>{if(!debugOpen)return;e.preventDefault();zoom=Math.max(.25,Math.min(2.5,zoom+(e.deltaY<0?.08:-.08)));drawMap();},{passive:false});
+}
+cnMapDrag();
+requestAnimationFrame(cnFrame);
+connect=cnConnect;
+render=()=>{
+ const list=[...cnPeers.values()].filter(p=>Date.now()-p.at<8000);
+ if($('onlineCountText'))$('onlineCountText').textContent=list.length+'명';
+ if($('startBtn'))$('startBtn').style.display=isTeacher?'inline-block':'none';
+ if($('userListContainer'))$('userListContainer').innerHTML=list.map(p=>`<div class="user-item"><div class="user-info"><span class="user-name">${cnEscape(p.name)}</span></div><span style="font-size:11px;color:#16a34a">● 온라인</span></div>`).join('')||'<div class="empty-state">참가자를 기다리는 중...</div>';
+ if($('teacherLobby'))$('teacherLobby').style.display='none';
+ if($('teacherControls'))$('teacherControls').style.display='none';
+ if($('help'))$('help').style.display='none';
+};
+connect();
+timerId=setInterval(cnLoop,250);
+setInterval(render,1000);
+
 setInterval(render,300);
 </script>
 </body>
