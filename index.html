@@ -626,6 +626,24 @@ iframe[title="Netlify Drawer"] { display: none !important; }
 .role-icon{width:30px;height:30px;vertical-align:middle;margin-right:4px}
 #netStatus{font-size:10px;color:#94a3b8;text-align:right;flex:none}
 #sabBtn{margin-top:auto;background:#ef4444;color:#fff;border-color:#dc2626;align-self:center;flex:none}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;flex:none}
+.tgrid .btn{width:100%;min-width:0;padding:7px 4px;font-size:12px;margin:0}
+#resetBtn{grid-column:1/-1}
+.join-check{font-size:12px;display:flex;align-items:center;justify-content:center;gap:4px}
+.left-card.teaching .card-image-container{flex:1;min-height:60px;height:auto}
+.left-card.teaching .card-image{max-height:100%}
+.left-card.teaching #gameUI{flex:none}
+.left-card.teaching #me{flex:none;max-height:70px}
+#debugBtn{position:fixed;right:8px;bottom:8px;z-index:9000;font-size:12px;padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer}
+#debug{position:fixed;inset:0;z-index:9500;background:#f8fafc;display:flex;flex-direction:column}
+#debug[hidden]{display:none}
+.dbar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid #e2e8f0;font-size:13px}
+.dbar span{flex:1;font-size:12px;color:#475569}
+.dbar button,#consoleForm button{padding:5px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer}
+#mapWrap{flex:1;min-height:0;overflow:auto}#map{display:block;margin:auto}
+#consoleOut{height:24%;overflow-y:auto;background:#0f172a;color:#e2e8f0;font-size:12px;padding:6px 10px;white-space:pre-wrap}
+#consoleOut .error{color:#f87171}#consoleOut .warn{color:#fbbf24}
+#consoleForm{display:flex;gap:6px;padding:6px;background:#0f172a}#consoleIn{flex:1;padding:6px 8px;border-radius:6px;border:none}
 </style>
 </head>
 <body>
@@ -646,8 +664,16 @@ iframe[title="Netlify Drawer"] { display: none !important; }
       <div class="game-title-badge" id="badge"></div>
       <div id="me"></div>
     </div>
-    <div id="teacherControls" class="teacher-btn-group" style="display:none">
-      <button id="skipBtn" class="btn btn-outline">다음 단계</button><button id="resetBtn" class="btn btn-red">종료</button>
+    <div id="teacherLobby" class="tgrid" style="display:none">
+      <button id="drawBtn" class="btn btn-red">마피아 뽑기</button><button id="botBtn" class="btn btn-outline">가짜 25명</button>
+      <button id="clearBotBtn" class="btn btn-outline">가짜 지우기</button><label class="join-check"><input type="checkbox" id="joinCheck" checked> 나도 참여</label>
+    </div>
+    <div id="teacherControls" class="tgrid" style="display:none">
+      <button id="dayBtn" class="btn btn-outline">☀️ 낮 되기</button><button id="nightBtn" class="btn btn-outline">🌙 밤 되기</button>
+      <button id="voteBtn" class="btn btn-outline">투표 시작</button><button id="voteEndBtn" class="btn btn-outline">투표 마감</button>
+      <button id="trialBtn" class="btn btn-outline">찬반 투표</button><button id="meetBtn" class="btn btn-outline">긴급 회의</button>
+      <button id="skipBtn" class="btn btn-outline">다음 단계</button><button id="autoBtn" class="btn btn-outline">자동: 끔</button>
+      <button id="resetBtn" class="btn btn-red">종료</button>
     </div>
   </div>
   <div class="right-card-container">
@@ -694,7 +720,13 @@ iframe[title="Netlify Drawer"] { display: none !important; }
   </div>
 </div>
 <div id="toastBox"></div>
-<button id="muteButton" type="button" title="경보음 시험">🔊</button>
+<button id="debugBtn" type="button">디버그</button>
+<div id="debug" hidden>
+  <div class="dbar"><b>디버그</b><span id="debugSummary"></span><button id="zoomOut">－</button><button id="zoomIn">＋</button><button id="debugClose">닫기</button></div>
+  <div id="mapWrap"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div id="consoleOut"></div>
+  <form id="consoleForm"><input id="consoleIn" autocomplete="off" placeholder="명령어 (도움말)"><button>실행</button></form>
+</div>
 <script type="module">
 const TEACHER_CODE = 'PANdA';  // 선생님 코드 (기존과 동일)
 const TIME = 40;              // 제한시간(초)
@@ -808,9 +840,9 @@ function alarm(){
   }
 }
 addEventListener('pointerdown', unlockAudio);
-$('muteButton').onclick=()=>{ unlockAudio(); alarm(); };
 
 let isTeacher=false, ch=null, ready=false, state=null, stateAt=0, picked=null, pingReadyAt=0, picker=false, settings=false, timerId=null;
+const srv=[null,null];
 const peers=new Map();   // 선생님이 없을 때도 접속자 목록 표시
 let sdk, clients=[], links=[], generation=0, shard=null;
 async function connect(){
@@ -830,7 +862,7 @@ async function connect(){
     const downs=clients.map((client,i)=>{
       open(client,up,'act',({payload})=>onAct(payload),st=>{});
       const d=client.channel(down); links.push({client,channel:d});
-      d.subscribe(st=>{ ok[i]=st==='SUBSCRIBED'; ready=ok.some(Boolean); setNetStatus('서버 '+ok.filter(Boolean).length+'/'+clients.length+' 연결'); });
+      d.subscribe(st=>{ ok[i]=st==='SUBSCRIBED'; srv[i]=ok[i]; say('서버 '+(i+1)+' '+st); ready=ok.some(Boolean); setNetStatus('서버 '+ok.filter(Boolean).length+'/'+clients.length+' 연결'); });
       return {d,i};
     });
     ch={send:m=>Promise.all(downs.filter(x=>ok[x.i]).map(x=>x.d.send(m)))};
@@ -838,7 +870,7 @@ async function connect(){
     // 학생은 아이디에 따라 한 서버에만 (인원이 반반으로 나뉨)
     if(shard===null) shard=[...myId].reduce((a,c)=>a+c.charCodeAt(0),0)%clients.length;
     const client=clients[shard];
-    open(client,down,'state',({payload})=>receive(payload),st=>{ ready=st==='SUBSCRIBED'; setNetStatus(ready?'서버 '+(shard+1)+' 연결됨':'서버 '+(shard+1)+' 다시 연결 중'); });
+    open(client,down,'state',({payload})=>receive(payload),st=>{ ready=st==='SUBSCRIBED'; srv[shard]=ready; say('서버 '+(shard+1)+' '+st); setNetStatus(ready?'서버 '+(shard+1)+' 연결됨':'서버 '+(shard+1)+' 다시 연결 중'); });
     const u=client.channel(up); links.push({client,channel:u});
     ch={send:m=>u.httpSend?u.httpSend(m.event,m.payload):u.send(m)};
     setTimeout(()=>{ if(gen===generation&&!ready&&!isTeacher){ shard=(shard+1)%clients.length; connect(); } },12000);
@@ -855,6 +887,143 @@ $('closeProfilePickerBtn').onclick=()=>{ picker=false; render(); };
 $('cfgBtn').onclick=()=>{ settings=true; picker=false; render(); };
 $('cfgClose').onclick=()=>{ settings=false; render(); };
 
+/* ---------- 디버그: 로직 지도 + 콘솔 ---------- */
+const errors=new Map(), ran=new Set(), broken=new Set(), consoleLines=[];
+let zoom=.8, debugOpen=false;
+function say(text,kind=''){ consoleLines.push({kind,text:new Date().toTimeString().slice(0,8)+'  '+text}); if(consoleLines.length>200) consoleLines.shift(); drawConsole(); }
+for(const k of ['log','warn','error']){ const orig=console[k].bind(console); console[k]=(...a)=>{ orig(...a); say(a.map(String).join(' '),k); }; }
+function mark(id,e){ const m=String(e?.message||e); if(errors.get(id)!==m){ errors.set(id,m); say('오류 ['+id+'] '+m,'error'); } }
+addEventListener('error',e=>mark('runtime',e.message));
+addEventListener('unhandledrejection',e=>mark('runtime',e.reason));
+function guard(name,fn){ return (...a)=>{ ran.add(name); try{ const r=fn(...a); if(r?.then) r.then(null,e=>mark(name,e)); return r; }catch(e){ mark(name,e); throw e; } }; }
+
+// [id, 이름, 부모, 검사]  검사: f=함수, e=화면 요소, 함수=상태 검사(true 정상, false 고장, null 아직)
+const has=v=>()=>v()===undefined?null:!!v();
+const inG=test=>()=>isTeacher&&G?!!test():null;
+const NODES=[
+ ['root','사회 마피아',null,()=>true],
+ ['server','서버 연결','root'],['ui','화면','root'],['flow','게임 진행','root'],['night','밤 로직','root'],['day','낮·투표 로직','root'],
+ ['people','플레이어','root'],['look','캐릭터','root'],['alert','소리·알림','root'],['teach','선생님 조작','root'],['data','데이터·저장','root'],
+ // 서버
+ ['net','인터넷','server',()=>navigator.onLine],['sdk','Supabase 프로그램','server',()=>sdk?true:null],
+ ['srv1','서버 1','server',()=>srv[0]],['srv2','서버 2','server',()=>srv[1]],['ready','채널 준비','server',()=>ready?true:(srv.includes(false)?false:null)],
+ ['connect','connect 접속','server','f'],['send','send 학생→선생님','server','f'],['flush','flush 다시 보내기','server','f'],['act','act 행동 보내기','server','f'],
+ ['receive','receive 상태 받기','server','f'],['publish','publish 상태 보내기','server','f'],['onAct','onAct 학생 행동 처리','server','f'],['studentTick','studentTick 생존 신호','server','f'],
+ ['netStatus','연결 표시','server','e'],['queue','보낼 대기열','server',()=>queue.length<20],
+ // 화면
+ ['render','render 화면 그리기','ui','f'],['table','table 원탁','ui','f'],['html','html 갱신','ui','f'],['show','show 보이기','ui','f'],['fitScreen','fitScreen 크기','ui','f'],['showHelp','showHelp 설명 넘김','ui','f'],
+ ['mainContainer','전체 틀','ui','e'],['normalUI','대기 카드','ui','e'],['gameUI','게임 카드','ui','e'],['defaultUserListUI','플레이어 목록','ui','e'],['userListContainer','목록 칸','ui','e'],
+ ['onlineCountText','인원 표시','ui','e'],['help','플레이 방법','ui','e'],['helpIcon','역할 아이콘','ui','e'],['helpPrev','이전 화살표','ui','e'],['helpNext','다음 화살표','ui','e'],
+ ['settingsUI','설정 창','ui','e'],['gameRankingUI','게임 오른쪽','ui','e'],['stageCard','원탁 카드','ui','e'],['actCard','행동 카드','ui','e'],['stage','원탁 무대','ui','e'],['disc','탁자','ui','e'],['center','가운데 안내','ui','e'],['people_','캐릭터 배치판','ui','e:people'],['panel','버튼 판','ui','e'],['badge','단계·시간','ui','e'],['me','내 직업 칸','ui','e'],
+ // 진행
+ ['tick','tick 시계','flow','f'],['advance','advance 다음 단계','flow','f'],['setPhase','setPhase 단계 바꿈','flow','f'],['startGame','startGame 직업 뽑기','flow','f'],['checkWin','checkWin 승패','flow','f'],['everyoneDone','everyoneDone 모두 완료','flow','f'],
+ ['phase','현재 단계 값','flow',inG(()=>['lobby','reveal','night','vote','point','trial','result','meeting','end'].includes(G.phase))],
+ ['timer','남은 시간','flow',inG(()=>!G.endsAt||G.endsAt-Date.now()<41000)],['auto','자동 진행','flow',inG(()=>typeof G.auto!=='string')],
+ ['roleCount','직업 수','flow',inG(()=>G.phase==='lobby'||G.phase==='end'||inGame().some(p=>p.role==='mafia'))],['shuffle','섞기','flow',()=>shuffle([1,2,3]).length===3],['random','무작위 고르기','flow',()=>random([1])===1],
+ // 밤
+ ['startNight','startNight 밤 시작','night','f'],['endNight','endNight 아침 판정','night','f'],['handle','handle 행동 판정','night','f'],['fail','fail 오답 처리','night','f'],
+ ['questions','문제 목록','night',()=>QUESTIONS.length>0],['answers','정답이 보기에 있음','night',()=>QUESTIONS.every(q=>q.choices.includes(q.a))],['limit','40초 제한','night',()=>TIME===40],
+ ['mafiaKill','마피아 선택','night',inG(()=>Object.keys(G.night).every(id=>!G.night[id].target||G.players[G.night[id].target]))],
+ ['doctorSave','의사 살리기','night',inG(()=>+$('nD').value>=0)],['policeCheck','경찰 조사','night',inG(()=>+$('nP').value>=0)],['citizenClue','시민 단서','night',inG(()=>inGame().every(p=>typeof p.note==='string'))],
+ // 낮
+ ['endVote','endVote 지목 집계','day','f'],['endTrial','endTrial 찬반 집계','day','f'],['ping','주목 5초 제한','day',()=>pingReadyAt-Date.now()<=5000],
+ ['pings','주목 목록','day',inG(()=>Array.isArray(G.pings))],['votes','투표함','day',inG(()=>Object.entries(G.votes).every(([a,b])=>G.players[a]&&G.players[b]))],
+ ['trial','찬반함','day',inG(()=>Object.values(G.trial).every(v=>typeof v==='boolean'))],['suspect','최다 득표자','day',inG(()=>!G.suspect||G.players[G.suspect])],
+ ['finger','손가락 표시','day',()=>!!'☝️'],['meeting','긴급 회의 30초','day',inG(()=>G.phase!=='meeting'||G.resume)],['sabotage','사보타지 1회','day',inG(()=>inGame().every(p=>typeof p.sabUsed==='boolean'))],['picked','선택한 사람','day',()=>picked===null||!!state?.players.some(p=>p.id===picked)],
+ // 플레이어
+ ['all','전체 명단','people',inG(()=>all().length>=0)],['inGame','참가자','people',inG(()=>inGame().every(p=>ROLE[p.role]))],['alive','생존자','people',inG(()=>alive().every(p=>p.alive))],
+ ['online','접속 판정','people',inG(()=>all().every(p=>typeof online(p)==='boolean'))],['myId','내 아이디','people',()=>/^[a-z0-9]{1,16}$/.test(myId)],['nickname','닉네임 입력','people','e'],
+ ['names','이름 누락 없음','people',()=>state?state.players.every(p=>p.name):null],['self','선생님 캐릭터','people','f:syncSelf'],['bots','가짜 플레이어','people','f:botStep'],['addBots','가짜 25명 만들기','people','f'],['peers','접속자 목록','people',()=>peers instanceof Map],
+ // 캐릭터
+ ['slimes','캐릭터 그리기','look',()=>!!Slimes.image(Slimes.saved())],['hatPig','류기 그림','look',()=>Slimes.hats.length>0],['hatCow','료기 그림','look',()=>Slimes.hats.length>1],
+ ['acc','장신구','look',()=>Slimes.names.length>0],['cardImage','내 캐릭터 그림','look','e'],['profileGrid','장신구 목록','look','e'],['characterChoice','캐릭터 고르기','look','e'],['randomLook','랜덤 꾸미기','look','e'],
+ ['clean','꾸미기 값 검사','look',()=>!!Slimes.clean({})],['save','꾸미기 저장','look',()=>!!Slimes.saved()],['profilePickerUI','꾸미기 창','look','e'],['changeProfileBtn','꾸미기 버튼','look','e'],
+ // 알림
+ ['alarm','alarm 경보음','alert','f'],['unlockAudio','소리 켜기','alert','f'],['audio','소리 장치','alert',()=>audio?audio.state!=='closed':null],['toast','toast 알림','alert','f'],['toastBox','알림 칸','alert','e'],['log_','log 진행 기록','alert','f:log'],['failSeen','오답 감지','alert',()=>failSeen===null?null:failSeen>=0],['runtime','실행 오류','alert',()=>true],
+ // 선생님
+ ['code','선생님 코드','teach',()=>isTeacher?true:null],['teacherCode','코드 입력칸','teach','e'],['cmd','cmd 진행 명령','teach','f'],['runCommand','콘솔 명령','teach','f'],['restore','restore 이어하기','teach','f'],
+ ['startBtn','시작 버튼','teach','e'],['drawBtn','마피아 뽑기 버튼','teach','e'],['botBtn','가짜 25명 버튼','teach','e'],['dayBtn','낮 되기 버튼','teach','e'],['nightBtn','밤 되기 버튼','teach','e'],
+ ['voteBtn','투표 시작 버튼','teach','e'],['voteEndBtn','투표 마감 버튼','teach','e'],['trialBtn','찬반 버튼','teach','e'],['meetBtn','긴급 회의 버튼','teach','e'],['skipBtn','다음 단계 버튼','teach','e'],['autoBtn','자동 진행 버튼','teach','e'],['resetBtn','종료 버튼','teach','e'],['cfgBtn','설정 버튼','teach','e'],
+ // 저장
+ ['session','이어하기 저장','data',()=>{try{sessionStorage.getItem('x');return true}catch{return false}}],['local','브라우저 저장','data',()=>{try{localStorage.getItem('x');return true}catch{return false}}],
+ ['gameState','게임 상태','data',()=>isTeacher?!!G?.players:(state?!!state.players:null)],['acks','수신 확인','data',inG(()=>typeof G.acks==='object')],['phaseId','단계 번호','data',inG(()=>Number.isInteger(G.phaseId))],['secrets','개인 직업 정보','data',()=>state?typeof state.private==='object':null],['logData','기록 60개 제한','data',inG(()=>G.log.length<=60)],['debugBtn','디버그 버튼','data','e']
+];
+const LINKS=[['send','onAct'],['onAct','handle'],['publish','receive'],['receive','render'],['tick','advance'],['advance','startNight'],['advance','endNight'],['advance','endVote'],['advance','endTrial'],['handle','fail'],['fail','alarm'],['endNight','checkWin'],['endTrial','checkWin'],['cmd','setPhase'],['render','table'],['bots','handle']];
+const nodeMap=new Map(NODES.map(n=>[n[0],n]));
+function status(id){
+  const [,, ,check='group']=nodeMap.get(id);
+  if(broken.has(id)||errors.has(id)) return 'bad';
+  try{
+    if(check==='group') return NODES.some(n=>n[2]===id&&status(n[0])==='bad')?'warn':'ok';
+    if(typeof check==='string'){
+      if(check[0]==='e') return $(check.split(':')[1]||id)?'ok':'bad';
+      const name=check.split(':')[1]||id;
+      if(errors.has(name)) return 'bad';
+      return ran.has(name)?'ok':'idle';
+    }
+    const r=check(); return r===true||(r&&r!==null)?'ok':r===false?'bad':'idle';
+  }catch(e){ return 'bad'; }
+}
+const COLOR={ok:'#16a34a',bad:'#dc2626',warn:'#d97706',idle:'#94a3b8'};
+function drawMap(){
+  if(!debugOpen) return;
+  const groups=NODES.filter(n=>n[2]==='root'), ROW=25, pos={};
+  let height=0;
+  [groups.slice(0,5),groups.slice(5)].forEach((side,s)=>{
+    const dir=s?1:-1; let y=20;
+    for(const g of side){ const kids=NODES.filter(n=>n[2]===g[0]), top=y;
+      for(const k of kids){ pos[k[0]]={x:700+dir*470,y,dir}; y+=ROW; }
+      pos[g[0]]={x:700+dir*220,y:(top+y-ROW)/2,dir}; y+=20; }
+    height=Math.max(height,y);
+  });
+  pos.root={x:700,y:height/2,dir:0};
+  let lines='', boxes='', bad=0;
+  for(const [id,label,parent] of NODES){
+    const st=status(id), p=pos[id]; if(st==='bad') bad++;
+    if(parent){
+      const a=pos[parent], sx=a.x+p.dir*(parent==='root'?65:75), ex=p.x-p.dir*75, m=(sx+ex)/2;
+      if(st==='bad'){ // 끊어진 줄
+        lines+=`<path d="M${sx} ${a.y}L${sx+(ex-sx)*.42} ${a.y+(p.y-a.y)*.42}M${sx+(ex-sx)*.62} ${a.y+(p.y-a.y)*.62}L${ex} ${p.y}" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/><text x="${m}" y="${(a.y+p.y)/2+5}" font-size="14" text-anchor="middle" fill="#dc2626">✂</text>`;
+      } else lines+=`<path d="M${sx} ${a.y}C${m} ${a.y} ${m} ${p.y} ${ex} ${p.y}" stroke="${COLOR[st]}" stroke-opacity=".55" stroke-width="1.5" fill="none"/>`;
+    }
+    const w=id==='root'?130:150;
+    boxes+=`<g data-node="${id}" style="cursor:pointer"><rect x="${p.x-w/2}" y="${p.y-10}" width="${w}" height="20" rx="10" fill="${st==='bad'?'#dc2626':'#fff'}" stroke="${COLOR[st]}" stroke-width="1.5"/><text x="${p.x}" y="${p.y+4}" font-size="11" text-anchor="middle" fill="${st==='bad'?'#fff':'#1e293b'}">${esc(label)}</text></g>`;
+  }
+  for(const [a,b] of LINKS){
+    const p=pos[a], q=pos[b]; if(!p||!q) continue;
+    const cut=status(a)==='bad'||status(b)==='bad';
+    lines+=`<path d="M${p.x} ${p.y}Q${(p.x+q.x)/2+60} ${(p.y+q.y)/2} ${q.x} ${q.y}" fill="none" stroke="${cut?'#dc2626':'#60a5fa'}" stroke-opacity="${cut?.9:.3}" stroke-dasharray="${cut?'3 9':'4 3'}"/>`;
+  }
+  const svg=$('map'); svg.setAttribute('viewBox',`0 0 1400 ${height}`); svg.setAttribute('width',1400*zoom); svg.setAttribute('height',height*zoom);
+  svg.innerHTML=lines+boxes;
+  $('debugSummary').textContent=`항목 ${NODES.length}개 · 연결 ${NODES.length-1+LINKS.length}줄 · 고장 ${bad}개 · 서버1 ${srvText(0)} · 서버2 ${srvText(1)}`;
+}
+const srvText=i=>srv[i]===true?'연결됨':srv[i]===false?'끊김':'미사용';
+function drawConsole(){
+  if(!debugOpen) return;
+  const box=$('consoleOut');
+  box.innerHTML=consoleLines.map(l=>`<div class="${l.kind}">${esc(l.text)}</div>`).join(''); box.scrollTop=box.scrollHeight;
+}
+function runCommand(line){
+  if(!isTeacher) return say('명령은 선생님만 입력할 수 있어요.','warn');
+  say('> '+line);
+  const [c,a,b]=line.trim().split(/\s+/);
+  const find=()=>all().find(p=>p.name===a);
+  const simple={'뽑기':'draw','낮':'day','밤':'night','투표':'vote','마감':'voteEnd','찬반':'trial','회의':'meeting','다음':'next','종료':'reset'};
+  if(c in simple) return cmd(simple[c]);
+  if(c==='가짜') return addBots(Math.min(40,Math.max(1,+a||25)));
+  if(c==='가짜삭제') return cmd('clearBots');
+  if(c==='자동') { G.auto=a!=='끔'; publish(true); return say('자동 진행 '+(G.auto?'켬':'끔')); }
+  if(c==='상태') return say(`단계 ${G.phase} · 인원 ${all().length} · 생존 ${alive().length}`);
+  if(c==='직업목록') return say(inGame().map(p=>p.name+'='+ROLE[p.role]).join(', ')||'아직 직업이 없어요.');
+  if(c==='탈락'||c==='부활'){ const p=find(); if(!p) return say('그런 이름이 없어요.','warn'); return cmd(c==='탈락'?'kill':'revive',p.id); }
+  if(c==='직업'){ const p=find(), r=Object.keys(ROLE).find(k=>ROLE[k]===b); if(!p||!r) return say('예: 직업 가짜1 마피아','warn'); return cmd('role',p.id,r); }
+  if(c==='경보') return alarm();
+  if(c==='고장'){ if(!nodeMap.has(a)) return say('항목 아이디가 없어요. 지도에서 눌러 확인하세요.','warn'); broken.add(a); drawMap(); return say('시험용 고장 표시: '+a,'warn'); }
+  if(c==='복구'){ broken.clear(); errors.clear(); drawMap(); return say('고장 표시를 지웠어요.'); }
+  if(c==='지우기'){ consoleLines.length=0; return drawConsole(); }
+  say('명령: 뽑기, 낮, 밤, 투표, 마감, 찬반, 회의, 다음, 종료, 가짜 25, 가짜삭제, 자동 켬/끔, 상태, 직업목록, 탈락 이름, 부활 이름, 직업 이름 역할, 경보, 고장 아이디, 복구, 지우기');
+}
 /* ---------- 학생 → 선생님 (확인될 때까지 다시 보냄) ---------- */
 let seq=Date.now(), queue=[], failSeen=null;
 function act(type,value){ queue.push({id:myId,seq:++seq,type,value,phaseId:state?.phaseId}); flush(); }
@@ -873,11 +1042,11 @@ function receive(s){
 /* ---------- 선생님(진행) ---------- */
 let G, saveKey='mafiaHost:1', lastSent=0;
 const fresh=()=>({phase:'lobby',phaseId:1,endsAt:0,players:{},log:[],acks:{},pings:[],votes:{},trial:{},night:{},suspect:null,msg:''});
-function restore(){ try{G=JSON.parse(sessionStorage.getItem(saveKey))}catch{} G||=fresh(); delete G.players[myId]; }
+function restore(){ try{G=JSON.parse(sessionStorage.getItem(saveKey))}catch{} G||=fresh(); G.log||=[]; }
 const all=()=>Object.values(G.players);
 const inGame=()=>all().filter(p=>p.role);
 const alive=()=>inGame().filter(p=>p.alive);
-const online=p=>Date.now()-p.seen<15000;
+const online=p=>p.bot||p.teacher||Date.now()-p.seen<15000;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const random=a=>a[Math.floor(Math.random()*a.length)];
 function log(text,bad){ G.log.unshift({text,bad}); G.log.length=Math.min(G.log.length,60); }
@@ -890,7 +1059,7 @@ function startGame(){
   if(m+d+p>n || m*2>=n){ m=Math.max(1,Math.floor(n/4)); d=Math.min(d,1); p=Math.min(p,1); log('인원이 적어 마피아 '+m+', 의사 '+d+', 경찰 '+p+'명으로 조정했어요.'); }
   G.players=Object.fromEntries(list.map(x=>[x.id,x]));
   list.forEach((x,i)=>Object.assign(x,{role:i<m?'mafia':i<m+d?'doctor':i<m+d+p?'police':'citizen',alive:true,fails:x.fails||0,sabUsed:false,note:''}));
-  G.msg='직업을 확인하세요!'; setPhase('reveal',8);
+  G.msg='직업을 확인하세요!'; setPhase('reveal',G.auto===false?0:8);
 }
 function startNight(){
   G.night={}; G.votes={}; G.trial={}; G.suspect=null;
@@ -898,7 +1067,7 @@ function startNight(){
   G.msg='밤이 되었습니다'; setPhase('night',TIME);
 }
 function toast(text){ const d=document.createElement('div'); d.className='toast'; d.textContent=text; $('toastBox').append(d); setTimeout(()=>d.remove(),5000); }
-function fail(p){ toast('⚠️ '+{mafia:'마피아가',doctor:'의사가',police:'경찰이',citizen:'시민이'}[p.role]+' 문제를 틀렸어요'); p.fails++; G.night[p.id].step='fail'; log({mafia:'마피아가',doctor:'의사가',police:'경찰이',citizen:'시민이'}[p.role]+' 문제를 틀렸어요',true); }
+function fail(p){ if(!p.bot) toast('⚠️ '+{mafia:'마피아가',doctor:'의사가',police:'경찰이',citizen:'시민이'}[p.role]+' 문제를 틀렸어요'); p.fails++; G.night[p.id].step='fail'; log({mafia:'마피아가',doctor:'의사가',police:'경찰이',citizen:'시민이'}[p.role]+' 문제를 틀렸어요',true); }
 function endNight(){
   alive().forEach(p=>{ if(G.night[p.id]?.step==='q') fail(p); });
   const count={}, saved=new Set();
@@ -946,6 +1115,7 @@ function onAct(a){
   if(!a||typeof a.id!=='string'||!/^[a-z0-9]{1,16}$/.test(a.id)) return;
   let p=G.players[a.id];
   if(a.type==='hello'){
+    if(p?.bot||p?.teacher) return;
     const added=!p;
     p ||= G.players[a.id]={id:a.id,fails:0};
     p.name=String(a.name||'').slice(0,12)||'익명'; p.look=Slimes.clean(a.look); p.seen=Date.now();
@@ -954,7 +1124,7 @@ function onAct(a){
   }
   if(!p||!Number.isSafeInteger(a.seq)) return;
   if(a.seq>(G.acks[a.id]||0)){ G.acks[a.id]=a.seq; handle(p,a); }
-  if(everyoneDone()) advance();
+  if(G.auto!==false&&everyoneDone()) advance();
   publish(true);
 }
 function handle(p,a){
@@ -991,25 +1161,85 @@ function publish(force){
   G.pings=G.pings.filter(x=>x.until>Date.now());
   const list=(G.phase==='lobby'?all().filter(online):inGame());
   const s={phase:G.phase,phaseId:G.phaseId,left:G.endsAt?Math.max(0,G.endsAt-Date.now()):0,msg:G.msg,suspect:G.suspect,acks:G.acks,
-    players:list.map(p=>({id:p.id,name:p.name,look:p.look,alive:p.alive!==false,done:G.phase==='vote'?!!G.votes[p.id]:G.phase==='trial'?p.id in G.trial:false,role:G.phase==='end'?p.role:undefined})),
+    players:list.map(p=>({id:p.id,name:p.name,look:p.look,teacher:p.teacher,alive:p.alive!==false,done:G.phase==='vote'?!!G.votes[p.id]:G.phase==='trial'?p.id in G.trial:false,role:G.phase==='end'?p.role:undefined})),
     pings:G.pings.map(x=>({from:x.from,to:x.to})), votes:G.phase==='point'||G.phase==='trial'?G.votes:{}, private:{}};
-  inGame().forEach(p=>{ const n=G.night[p.id]; s.private[p.id]={role:p.role,fails:p.fails,sab:!p.sabUsed,note:p.note,
+  inGame().filter(p=>!p.bot).forEach(p=>{ const n=G.night[p.id]; s.private[p.id]={role:p.role,fails:p.fails,sab:!p.sabUsed,note:p.note,
     team:p.role==='mafia'?inGame().filter(x=>x.role==='mafia').map(x=>x.id):[],
     step:G.phase==='night'?n?.step:null, qi:n?.qi, myVote:G.votes[p.id]||null, myTrial:G.trial[p.id]}; });
   try{ sessionStorage.setItem(saveKey,JSON.stringify(G)) }catch{}
   if(ready) try{ Promise.resolve(ch.send({type:'broadcast',event:'state',payload:s})).catch(()=>{}) }catch{}
-  state=s; stateAt=Date.now(); render();
-}
-function tick(){
-  if(G.phase!=='lobby'&&G.phase!=='end'&&((G.endsAt&&Date.now()>=G.endsAt)||everyoneDone())){ advance(); publish(true); }
-  else publish(false);
+  state=s; stateAt=Date.now();
+  const fails=G.players[myId]?.fails||0; if(failSeen!==null&&fails>failSeen) alarm(); failSeen=fails;
   render();
 }
-$('startBtn').onclick=()=>{ startGame(); publish(true); };
-$('skipBtn').onclick=()=>{ advance(); publish(true); };
-$('resetBtn').onclick=()=>{ if(!confirm('게임을 끝내고 대기실로 갈까요?'))return; const keep=all().filter(online), acks=G.acks, id=G.phaseId; G=fresh(); G.acks=acks; G.phaseId=id+1; keep.forEach(p=>G.players[p.id]={id:p.id,name:p.name,look:p.look,seen:p.seen,fails:0}); publish(true); };
+function tick(){
+  syncSelf(); botStep();
+  if(G.auto!==false&&G.phase!=='lobby'&&G.phase!=='end'&&((G.endsAt&&Date.now()>=G.endsAt)||everyoneDone())){ advance(); publish(true); }
+  else publish(false);
+  render(); drawMap();
+}
+$('startBtn').onclick=()=>{ G.auto=true; startGame(); publish(true); };
+$('drawBtn').onclick=()=>cmd('draw');
+$('botBtn').onclick=()=>addBots(25);
+$('clearBotBtn').onclick=()=>cmd('clearBots');
+$('joinCheck').onchange=e=>{ joinAsPlayer=e.target.checked; syncSelf(); publish(true); };
+for(const [id,name] of [['dayBtn','day'],['nightBtn','night'],['voteBtn','vote'],['voteEndBtn','voteEnd'],['trialBtn','trial'],['meetBtn','meeting'],['skipBtn','next']]) $(id).onclick=()=>cmd(name);
+$('autoBtn').onclick=()=>{ G.auto=G.auto===false; publish(true); };
+$('resetBtn').onclick=()=>{ if(confirm('게임을 끝내고 대기실로 갈까요?')) cmd('reset'); };
 $('rolesBtn').onclick=()=>{ $('roles').hidden=!$('roles').hidden; render(); };
 
+/* ---------- 선생님 참여 · 가짜 플레이어 · 직접 조작 ---------- */
+let joinAsPlayer=true;
+function syncSelf(){
+  if(G.phase!=='lobby') return;
+  for(const p of all()) if(p.teacher&&(p.id!==myId||!joinAsPlayer)) delete G.players[p.id];
+  if(joinAsPlayer){ const p=G.players[myId]||={id:myId,fails:0,teacher:true}; p.name=$('nickname').value.trim()||'선생님'; p.look=Slimes.saved(); p.seen=Date.now(); }
+}
+function addBots(n=25){
+  if(!isTeacher) return;
+  if(G.phase!=='lobby') return toast('가짜 플레이어는 대기실에서 만들어요.');
+  const have=all().filter(p=>p.bot).length; n=Math.min(n,40-have);
+  for(let i=1;i<=n;i++){ const k=have+i, id='bot'+k; G.players[id]={id,name:'가짜'+k,bot:true,fails:0,seen:Date.now(),look:Slimes.clean({hat:k%2,accessory:k%3===0?random([...Slimes.names.keys()]):-1})}; }
+  say('가짜 플레이어 '+n+'명 추가'); publish(true);
+}
+function botStep(){
+  for(const b of alive().filter(p=>p.bot)){
+    if(Math.random()>.2) continue;
+    const go=(type,value)=>handle(b,{type,value,phaseId:G.phaseId});
+    const others=alive().filter(x=>x.id!==b.id&&!(b.role==='mafia'&&x.role==='mafia'));
+    if(G.phase==='night'){
+      const n=G.night[b.id]; if(!n) continue;
+      if(n.step==='q') go('answer',Math.random()<.85?QUESTIONS[n.qi].a:'?');
+      else if(n.step==='target'){ const list=b.role==='doctor'?alive():others; if(list.length) go('target',random(list).id); else n.step='done'; }
+    } else if(G.phase==='vote'&&others.length){
+      if(!G.votes[b.id]) go('vote',random(others).id); else if(Math.random()<.05) go('ping',random(others).id);
+    } else if(G.phase==='trial'&&!(b.id in G.trial)) go('trial',Math.random()<.6);
+  }
+}
+function cmd(name,id,extra){
+  if(!isTeacher) return;
+  const p=id&&G.players[id], started=inGame().length>0;
+  if(name==='draw'){ if(!['lobby','reveal'].includes(G.phase)) return toast('대기실에서 뽑아요.'); G.auto=false; startGame(); }
+  else if(name==='clearBots'){ if(G.phase!=='lobby') return toast('대기실에서 지워요.'); all().filter(x=>x.bot).forEach(x=>delete G.players[x.id]); }
+  else if(name==='reset'){ const keep=all().filter(x=>x.bot||x.teacher||online(x)), {acks,phaseId}=G; G=fresh(); G.acks=acks; G.phaseId=phaseId+1; keep.forEach(x=>G.players[x.id]={id:x.id,name:x.name,look:x.look,seen:x.seen,bot:x.bot,teacher:x.teacher,fails:0}); }
+  else if(!started) return toast('먼저 "마피아 뽑기"를 눌러 주세요.');
+  else if(name==='kill'&&p){ p.alive=false; log('선생님이 '+p.name+' 님을 탈락시켰어요'); if(G.phase!=='end') checkWin(G.msg); }
+  else if(name==='revive'&&p){ p.alive=true; log(p.name+' 님이 부활했어요'); }
+  else if(name==='role'&&p&&ROLE[extra]){ p.role=extra; log(p.name+' 님의 직업을 바꿨어요'); }
+  else if(G.phase==='end') return toast('게임이 끝났어요. 종료를 눌러 주세요.');
+  else if(name==='night') startNight();
+  else if(name==='day'){ if(G.phase==='night') endNight(); else { G.votes={}; G.suspect=null; G.msg='낮이 되었어요'; setPhase('vote',TIME); } }
+  else if(name==='vote'){ G.votes={}; G.suspect=null; G.msg='투표 시간이에요'; setPhase('vote',TIME); }
+  else if(name==='voteEnd'){ if(G.phase!=='vote') return toast('지금은 투표 중이 아니에요.'); endVote(); }
+  else if(name==='trial'){
+    const target=(picked&&G.players[picked]?.alive&&picked)||G.suspect;
+    if(!target) return toast('처형 투표에 올릴 사람을 먼저 눌러 주세요.');
+    G.suspect=target; G.trial={}; G.msg=G.players[target].name+' 님을 처형할까요?'; setPhase('trial',TIME);
+  }
+  else if(name==='meeting'){ if(!['vote','point','trial','result'].includes(G.phase)) return toast('낮에만 열 수 있어요.'); G.resume={phase:G.phase,left:Math.max(1000,G.endsAt-Date.now()),msg:G.msg}; G.msg='긴급 회의!\n30초 동안 얘기만 해요'; log('긴급 회의가 열렸어요'); setPhase('meeting',30); }
+  else if(name==='next') advance();
+  say('진행 명령: '+name); publish(true);
+}
 /* ---------- 화면 ---------- */
 const cache={};
 function html(id,v){ if(cache[id]!==v){ cache[id]=v; $(id).innerHTML=v; } }
@@ -1021,7 +1251,7 @@ function render(){
   const me=s?.players.find(p=>p.id===myId), mine=s?.private[myId], living=me?.alive;
   if(!lobby) picker=false;
   // 왼쪽 카드
-  show('normalUI',lobby); show('gameUI',!lobby); show('teacherControls',isTeacher&&!lobby,'flex');
+  show('normalUI',lobby); show('gameUI',!lobby); show('teacherControls',isTeacher&&!lobby,'grid'); show('teacherLobby',isTeacher&&lobby,'grid'); document.querySelector('.left-card').classList.toggle('teaching',isTeacher);
   // 오른쪽 카드
   show('profilePickerUI',picker,'flex');
   show('settingsUI',!picker&&settings&&isTeacher,'flex');
@@ -1035,22 +1265,20 @@ function render(){
     const list=s ? s.players : [{id:myId,name:myName(),look:Slimes.saved()},...[...peers.values()]];
     if(s&&!isTeacher&&Date.now()-stateAt>6000) state=null;
     $('onlineCountText').textContent=list.length+'명';
-    html('userListContainer',(!s&&!isTeacher?'<div class="feedback-msg" style="color:#94a3b8">선생님이 들어오면 모두 보여요</div>':'')+list.map(p=>`<div class="user-item"><div class="user-info"><img class="user-avatar-mini" src="${Slimes.image(p.look)}" alt=""><span class="user-name">${esc(p.name)}${p.id===myId?' (나)':''}</span></div><span style="font-size:11px;color:#22c55e;font-weight:bold">● 온라인</span></div>`).join('')||'<div class="empty-state">학생을 기다리는 중...</div>');
+    html('userListContainer',(!s&&!isTeacher?'<div class="feedback-msg" style="color:#94a3b8">선생님이 들어오면 모두 보여요</div>':'')+list.map(p=>`<div class="user-item"><div class="user-info"><img class="user-avatar-mini" src="${Slimes.image(p.look)}" alt=""><span class="user-name">${esc(p.name)}${p.teacher?' 👩‍🏫':''}${p.id===myId?' (나)':''}</span></div><span style="font-size:11px;color:#22c55e;font-weight:bold">● 온라인</span></div>`).join('')||'<div class="empty-state">학생을 기다리는 중...</div>');
     return;
   }
   const left=Math.ceil(Math.max(0,s.left-(Date.now()-stateAt))/1000);
   const phaseName={reveal:'직업 확인',night:'🌙 밤',vote:'☀️ 토론·지목',point:'☝️ 지목 결과',trial:'⚖️ 찬반 투표',result:'결과',meeting:'긴급 회의',end:'게임 끝'}[s.phase];
   $('badge').textContent=phaseName+(s.left?' · '+left+'초':'');
   const how={mafia:'문제를 맞히고 죽일 사람을 고르세요.',doctor:'문제를 맞히고 살릴 사람을 고르세요.',police:'문제를 맞히고 조사할 사람을 고르세요.',citizen:'문제를 맞히면 단서를 받아요.'};
-  html('me',isTeacher?'선생님 화면<br>생존 '+s.players.filter(p=>p.alive).length+'명'
-    :!mine?'게임이 진행 중이에요.<br>구경해 주세요.'
+  html('me',!mine?(isTeacher?'선생님 화면 · 생존 '+s.players.filter(p=>p.alive).length+'명':'게임이 진행 중이에요.<br>구경해 주세요.')
     :`<img class="role-icon" src="${ICON[mine.role]}" alt=""><b style="font-size:16px">${ROLE[mine.role]}</b>${living?'':' · 탈락(구경)'}<br>${how[mine.role]}${mine.role==='mafia'?'<br>마피아 팀: '+mine.team.map(i=>esc(nameOf(i))).join(', '):''}${mine.note?'<br><b>'+esc(mine.note)+'</b>':''}`);
-  const night=s.phase==='night'&&!isTeacher&&living;
+  const night=s.phase==='night'&&living;
   show('stageCard',!night,'flex'); $('actCard').classList.toggle('full',night);
-  if(picked && !s.players.some(p=>p.id===picked&&p.alive)) picked=null;
+  if(picked && !s.players.some(p=>p.id===picked&&(p.alive||isTeacher))) picked=null;
   let v='';
-  if(isTeacher) v='<div id="log">'+(G.log.map(l=>`<div class="${l.bad?'bad':''}">${esc(l.text)}</div>`).join('')||'진행 기록이 여기에 나와요.')+'</div>';
-  else if(night){
+  if(night){
     if(mine.step==='q'){ const q=QUESTIONS[mine.qi]; v=`<div class="quiz-title">사회 퀴즈</div><div id="question">${esc(q.q)}</div><div class="choice-grid">${q.choices.map(c=>btn('answer',c,esc(c),'choice-btn')).join('')}</div>`; }
     else if(mine.step==='target'){
       const label={mafia:'누구를 죽일까요?',doctor:'누구를 살릴까요?',police:'누구를 조사할까요?'}[mine.role];
@@ -1069,7 +1297,12 @@ function render(){
     v=s.suspect===myId?'<div class="quiz-title">내 처형 여부를 투표 중이에요. 변론해 보세요!</div>':`<div class="quiz-title">${esc(nameOf(s.suspect))} 님을 처형할까요?</div><div class="row">${btn('trial','1','👍 찬성 (탈락)','choice-btn'+(mine.myTrial===true?' glowing-choice':''))}${btn('trial','0','👎 반대 (생존)','choice-btn'+(mine.myTrial===false?' glowing-choice':''))}</div>`;
   } else if(s.phase==='end') v='<div>'+s.players.map(p=>esc(p.name)+': '+(ROLE[p.role]||'')).join(' / ')+'</div>';
   else v=`<div class="quiz-title">${esc(s.msg)}</div>`;
-  if(!isTeacher&&living&&mine?.role==='citizen'&&mine.sab&&['vote','point','trial','result'].includes(s.phase)) v+=btn('sabotage','1','🚨 사보타지 · 긴급 회의','choice-btn').replace('<button ','<button id="sabBtn" ');
+  if(living&&mine?.role==='citizen'&&mine.sab&&['vote','point','trial','result'].includes(s.phase)) v+=btn('sabotage','1','🚨 사보타지 · 긴급 회의','choice-btn').replace('<button ','<button id="sabBtn" ');
+  if(isTeacher){
+    if(picked&&inGame().length) v+=`<div class="row"><b>${esc(nameOf(picked))}</b>${btn('admin-kill',picked,'강제 탈락','choice-btn')}${btn('admin-revive',picked,'부활','choice-btn')}${Object.keys(ROLE).map(r=>btn('admin-role',picked+':'+r,ROLE[r]+'로','choice-btn')).join('')}</div>`;
+    v+='<div id="log">'+(G.log.map(l=>`<div class="${l.bad?'bad':''}">${esc(l.text)}</div>`).join('')||'진행 기록이 여기에 나와요.')+'</div>';
+    $('autoBtn').textContent='자동: '+(G.auto===false?'끔':'켬');
+  }
   html('panel',v);
   if(!night) table(s);
 }
@@ -1103,12 +1336,58 @@ function table(s){
 }
 document.addEventListener('pointerdown',e=>{
   const b=e.target.closest('[data-act]'), p=e.target.closest('[data-p]');
-  if(p&&!isTeacher&&state){ picked=p.dataset.p; if(state.players.find(x=>x.id===picked&&!x.alive)) picked=null; render(); return; }
-  if(!b||isTeacher) return;
+  if(p&&state){ picked=p.dataset.p; if(!isTeacher&&state.players.find(x=>x.id===picked&&!x.alive)) picked=null; render(); return; }
+  if(!b) return;
   const {act:type,v}=b.dataset;
   if(type==='ping'){ if(Date.now()<pingReadyAt) return; pingReadyAt=Date.now()+5000; }
-  act(type, type==='trial'?v==='1':v); render();
+  const value=type==='trial'?v==='1':v;
+  if(type.startsWith('admin-')){ const [id,r]=String(v).split(':'); cmd(type.slice(6),id,r); }
+  else if(isTeacher){ const me=G.players[myId]; if(me){ handle(me,{type,value,phaseId:G.phaseId}); if(G.auto!==false&&everyoneDone()) advance(); publish(true); } }
+  else act(type,value);
+  render();
 });
+connect=guard('connect',connect);
+send=guard('send',send);
+flush=guard('flush',flush);
+act=guard('act',act);
+receive=guard('receive',receive);
+publish=guard('publish',publish);
+onAct=guard('onAct',onAct);
+studentTick=guard('studentTick',studentTick);
+render=guard('render',render);
+table=guard('table',table);
+html=guard('html',html);
+show=guard('show',show);
+fitScreen=guard('fitScreen',fitScreen);
+showHelp=guard('showHelp',showHelp);
+tick=guard('tick',tick);
+advance=guard('advance',advance);
+setPhase=guard('setPhase',setPhase);
+startGame=guard('startGame',startGame);
+checkWin=guard('checkWin',checkWin);
+everyoneDone=guard('everyoneDone',everyoneDone);
+startNight=guard('startNight',startNight);
+endNight=guard('endNight',endNight);
+handle=guard('handle',handle);
+fail=guard('fail',fail);
+endVote=guard('endVote',endVote);
+endTrial=guard('endTrial',endTrial);
+syncSelf=guard('syncSelf',syncSelf);
+botStep=guard('botStep',botStep);
+addBots=guard('addBots',addBots);
+alarm=guard('alarm',alarm);
+unlockAudio=guard('unlockAudio',unlockAudio);
+toast=guard('toast',toast);
+log=guard('log',log);
+cmd=guard('cmd',cmd);
+runCommand=guard('runCommand',runCommand);
+restore=guard('restore',restore);
+$('debugBtn').onclick=()=>{ debugOpen=true; $('debug').hidden=false; $('consoleIn').disabled=!isTeacher; $('consoleIn').placeholder=isTeacher?'명령어 (도움말)':'명령 입력은 선생님만 돼요'; drawMap(); drawConsole(); };
+$('debugClose').onclick=()=>{ debugOpen=false; $('debug').hidden=true; };
+$('zoomIn').onclick=()=>{ zoom=Math.min(2,zoom+.15); drawMap(); }; $('zoomOut').onclick=()=>{ zoom=Math.max(.35,zoom-.15); drawMap(); };
+$('consoleForm').onsubmit=e=>{ e.preventDefault(); const v=$('consoleIn').value; $('consoleIn').value=''; if(v.trim()) runCommand(v); drawMap(); };
+$('map').addEventListener('click',e=>{ const g=e.target.closest('[data-node]'); if(!g)return; const id=g.dataset.node; say(`${nodeMap.get(id)[1]} (${id}): ${({ok:'정상',bad:'고장',warn:'하위 항목 고장',idle:'아직 실행 안 됨'})[status(id)]}${errors.has(id)?' - '+errors.get(id):''}`); });
+setInterval(()=>{ if(!isTeacher) drawMap(); },1500);
 connect(); timerId=setInterval(studentTick,2000);
 setInterval(render,300);
 </script>
